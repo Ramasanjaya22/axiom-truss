@@ -9,7 +9,6 @@ import io.github.ramasanjaya22.axiomtruss.reinforce.ReinforceRequest
 import io.github.ramasanjaya22.axiomtruss.reinforce.reinforce
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.security.MessageDigest
 import kotlin.system.exitProcess
 import kotlinx.serialization.json.Json
 
@@ -24,12 +23,8 @@ private fun HttpExchange.reply(status: Int, body: String) {
     responseBody.use { it.write(bytes) }
 }
 
-private fun HttpExchange.handle(provider: PatchProvider, token: String?) {
+private fun HttpExchange.handle(provider: PatchProvider) {
     if (requestMethod != "POST") return reply(405, "{}")
-    if (token != null) {
-        val given = requestHeaders.getFirst("x-proxy-token").orEmpty()
-        if (!MessageDigest.isEqual(given.toByteArray(), token.toByteArray())) return reply(401, "{}")
-    }
     // Requiring JSON keeps web pages from posting here with a simple cross-origin request.
     if (requestHeaders.getFirst("content-type")?.startsWith("application/json") != true) {
         return reply(415, "{}")
@@ -49,9 +44,9 @@ private fun HttpExchange.handle(provider: PatchProvider, token: String?) {
 }
 
 /** `POST /reinforce` on the loopback interface. The API key stays in this process. */
-fun proxyServer(provider: PatchProvider, port: Int, token: String? = null): HttpServer =
+fun proxyServer(provider: PatchProvider, port: Int): HttpServer =
     HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0).apply {
-        createContext("/reinforce") { exchange -> exchange.use { it.handle(provider, token) } }
+        createContext("/reinforce") { exchange -> exchange.use { it.handle(provider) } }
     }
 
 fun main() {
@@ -61,6 +56,6 @@ fun main() {
         exitProcess(2)
     }
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8787
-    proxyServer(ApiProvider(key), port, System.getenv("PROXY_TOKEN")).start()
+    proxyServer(ApiProvider(key), port).start()
     println("Listening on http://127.0.0.1:$port/reinforce")
 }

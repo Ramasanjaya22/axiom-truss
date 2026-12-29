@@ -30,7 +30,6 @@ class ProxyTest {
                     Answer("""{"add":[{"a":0,"b":10,"areaCm2":12}],"enlarge":[]}""", "fake")
                 },
                 port = 0,
-                token = "secret",
             )
             .apply { start() }
 
@@ -38,13 +37,11 @@ class ProxyTest {
 
     private fun send(
         body: String?,
-        token: String? = "secret",
         type: String = "application/json",
     ): HttpResponse<String> {
         val builder =
             HttpRequest.newBuilder(URI("http://127.0.0.1:${server.address.port}/reinforce"))
         builder.header("content-type", type)
-        if (token != null) builder.header("x-proxy-token", token)
         if (body != null) builder.POST(HttpRequest.BodyPublishers.ofString(body))
         return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
@@ -66,8 +63,6 @@ class ProxyTest {
     @Test
     fun rejectsBadRequestsWithoutCallingTheModel() {
         assertEquals(405, send(null).statusCode())
-        assertEquals(401, send(request, token = null).statusCode())
-        assertEquals(401, send(request, token = "wrong").statusCode())
         assertEquals(415, send(request, type = "text/plain").statusCode())
         assertEquals(400, send("{nope").statusCode())
         assertEquals(400, send(request.replace("\"area\":0.0012", "\"area\":-1.0")).statusCode())
