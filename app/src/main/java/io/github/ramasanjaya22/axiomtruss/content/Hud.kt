@@ -16,37 +16,73 @@ import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.Slider
 import com.pico.spatial.ui.design.Text
+import io.github.ramasanjaya22.axiomtruss.render.AMBER
+import io.github.ramasanjaya22.axiomtruss.render.Rgb
+import io.github.ramasanjaya22.axiomtruss.render.VERMILION
 import java.util.Locale
 
 private val PANEL = Color(0xF214161A)
 private val TEXT = Color(0xFFE6E8EB)
-private val ALERT = Color(0xFFF0451F)
-private val OK = Color(0xFF9BD18B)
+private val DIM = Color(0xFF8C9199)
+
+private fun Rgb.color() = Color(r, g, b)
+
+private val WARN = AMBER.color()
+private val ALERT = VERMILION.color()
+
+private const val LISTED = 8
+
+private fun shortList(ids: List<Int>) =
+    ids.take(LISTED).joinToString { "#$it" } +
+        if (ids.size > LISTED) " and ${ids.size - LISTED} more" else ""
 
 private fun Modifier.panel() = background(PANEL, RoundedCornerShape(20.dp)).padding(20.dp)
 
 @Composable
-fun Hud(state: BridgeState, busy: Boolean, onReinforce: () -> Unit, onReset: () -> Unit) {
+fun Hud(
+    state: BridgeState,
+    severMode: Boolean,
+    busy: Boolean,
+    onReinforce: () -> Unit,
+    onReset: () -> Unit,
+) {
     val report = state.report
-    val safe = !report.collapsed && report.safetyFactor >= 1.5
+    val factor = "%.2f".format(Locale.ROOT, report.safetyFactor)
+    val (headline, colour) =
+        when (state.status) {
+            Status.STABLE -> "Stable: safety factor $factor" to TEXT
+            Status.AT_RISK -> "At risk: safety factor $factor" to WARN
+            Status.OVERLOADED -> "Overloaded: safety factor $factor" to ALERT
+            Status.COLLAPSED -> "COLLAPSED" to ALERT
+        }
+    val failed = report.failed
     Column(Modifier.width(420.dp).panel(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Load ${(state.loadNewton / 1000).toInt()} kN", color = TEXT, fontSize = 20.sp)
+        Text(state.hint(severMode, busy), color = if (busy) WARN else TEXT, fontSize = 16.sp)
+        Text("Load ${(state.loadNewton / 1000).toInt()} kN", color = DIM, fontSize = 16.sp)
+        Text(headline, color = colour, fontSize = 26.sp)
         Text(
             text =
-                if (report.collapsed) "COLLAPSED"
-                else "Safety factor %.2f".format(Locale.ROOT, report.safetyFactor),
-            color = if (safe) OK else ALERT,
-            fontSize = 28.sp,
-        )
-        val failed = report.failed
-        Text(
-            text = if (failed.isEmpty()) "No member over capacity" else "Over capacity: ${failed.joinToString()}",
-            color = if (failed.isEmpty()) TEXT else ALERT,
+                when {
+                    report.collapsed -> "The bridge is a mechanism and cannot carry the load."
+                    failed.isEmpty() -> "No member over capacity"
+                    else -> "Over capacity: ${shortList(failed)}"
+                },
+            color = if (report.collapsed || failed.isNotEmpty()) ALERT else DIM,
             fontSize = 16.sp,
         )
-        if (state.message.isNotEmpty()) Text(state.message, color = TEXT, fontSize = 14.sp)
+        val cuts = state.openCuts
+        if (cuts.isNotEmpty()) Text("Cut: ${shortList(cuts.map { it.id })}", color = DIM, fontSize = 16.sp)
+        if (state.message.isNotEmpty()) {
+            val prefix =
+                when (state.tone) {
+                    Tone.INFO -> ""
+                    Tone.SUCCESS -> "SUCCESS. "
+                    Tone.FAILURE -> "FAILED. "
+                }
+            Text(prefix + state.message, color = if (state.tone == Tone.FAILURE) ALERT else TEXT, fontSize = 14.sp)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onReinforce, enabled = !busy) {
+            Button(onClick = onReinforce, enabled = !busy && state.needsReinforcement) {
                 Text(if (busy) "Asking..." else "Reinforce")
             }
             Button(onClick = onReset) { Text("Reset") }
@@ -77,4 +113,10 @@ fun LoadBar(
 @Composable
 fun FailLabel(memberId: Int) {
     Text("#$memberId", Modifier.background(ALERT, RoundedCornerShape(8.dp)).padding(8.dp), color = Color.White)
+}
+
+/** Marks the gap a severed member left. */
+@Composable
+fun CutLabel(memberId: Int) {
+    Text("cut #$memberId", Modifier.background(PANEL, RoundedCornerShape(8.dp)).padding(8.dp), color = WARN)
 }

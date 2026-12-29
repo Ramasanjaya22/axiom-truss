@@ -1,14 +1,71 @@
 # Axiom Truss
 
-A PICO Spatial SDK app built around one 3D truss bridge: change the load, sever a member, see the
-forces move, then ask Claude to reinforce what is left. Every number comes from the solver in this
-repository, and every AI suggestion is checked by that same solver before it is applied.
+Break a bridge, watch the forces move, ask Claude to fix it, and check the fix.
+
+A PICO Spatial SDK app built around one 3D truss footbridge. Every number comes from the solver in
+this repository, and every AI suggestion is checked by that same solver before it is applied.
 
 > **The user interface is untested.** The APK builds, but it has never been run on a PICO headset or
 > on the PICO Emulator. See [What is untested](#what-is-untested).
 
 > **This is a demonstration, not a structural design tool.** Do not use its results to design or
 > assess a real structure.
+
+## What it does
+
+1. The bridge stands under a 400 kN load. Members shade from grey through amber to vermilion as they
+   approach their capacity.
+2. Turn **Sever** on and tap a member. It is removed, the forces redistribute, and the gap is marked.
+3. The panel says whether the bridge is stable, at risk (safety factor under 1.5), overloaded (a
+   member over capacity, each labelled) or collapsed.
+4. When the bridge is not stable, press **Reinforce**. Claude proposes added or thicker members; the answer is shown as a success
+   or, with the reason, as a failure.
+5. **Reset** starts over. The slider sets the load from 50 to 800 kN.
+
+This describes what the code is written to do; see the warning above.
+
+## How it works
+
+```
+app (slider, tap) -> core solver -> heat colours and labels
+app (Reinforce)   -> proxy on your machine -> Anthropic API
+                     patch -> solver check -> retry with the reason, or return
+                  -> app checks the patch again -> apply or reject
+```
+
+## Build and install
+
+Needs JDK 21 and an Android SDK with platform 35. Point Gradle at the SDK with `ANDROID_HOME` or
+`sdk.dir` in `local.properties`. Built on Linux.
+
+```sh
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk   # untested on a device
+```
+
+The APK is arm64 only. Load and sever need no network; **Reinforce** needs the
+[proxy](#proxy-for-the-app) running on your machine.
+
+## Tests
+
+```sh
+./gradlew test
+```
+
+- Unit tests: solver results against hand calculations, the demo bridge, patch validation and retry,
+  the API provider against a local fake server, the CLI fallback against a fake `claude` script, the
+  proxy over a real loopback socket, the app's geometry, and its state logic:
+  status, hints, sever, and accepting or refusing a patch.
+- One real call through the `claude` CLI fallback (2026-12-29): accepted on the first attempt,
+  safety factor 1.13 to 1.58 for 0.6% more weight.
+
+## What is untested
+
+- **Everything visual and interactive in the app**: rendering, scale and placement in the volume,
+  colours, load arrows, panel layout and overlap, text size, slider, tap-to-sever and hit boxes, failed-member
+  and cut labels, and how the Reinforce states look.
+- The app talking to the proxy from a device.
+- A real Anthropic API call. No API key was available, so the API path has only met a fake server.
 
 ## Modules
 
@@ -31,22 +88,13 @@ repository, and every AI suggestion is checked by that same solver before it is 
 - The bridge spans 8 m, with 16 nodes and 54 members. At the default 400 kN the safety factor is
   2.18; cutting end post 9 lowers it to 1.13. No single cut collapses it.
 
-## Build and test
-
-Needs JDK 21 and an Android SDK with platform 35. Point Gradle at the SDK with `ANDROID_HOME` or
-`sdk.dir` in `local.properties`. Built on Linux.
-
-```sh
-./gradlew test                 # solver, reinforce, providers, proxy, app logic
-./gradlew :app:assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
-```
-
 ## AI reinforce
 
 A patch may only add members between existing nodes or enlarge existing ones. It is accepted when
 the safety factor is at least 1.5 and it adds at most 15% weight (relative to the damaged
 structure). A rejected patch is sent back with the reason, at most twice; after that the failure is
-shown as it is. Putting a severed member back is an allowed answer.
+shown as it is. An overweight patch is refused before it reaches the solver. Putting a severed member
+back is an allowed answer.
 
 The model is `claude-sonnet-5-6`. API requests are billed to your key.
 
@@ -81,23 +129,9 @@ adb reverse tcp:8787 tcp:8787                                # device -> your ma
 ```
 
 The proxy uses the API key only. It binds to loopback and has no user authentication, so do not
-expose it to a network. Nothing here is deployed. To point the app elsewhere, build with
+expose it to a network. Nothing here is deployed. Reset in the app drops a pending answer, but
+the proxy still finishes the request it already started. To point the app elsewhere, build with
 `-PaxiomProxyUrl=https://...` (plain HTTP is allowed only to loopback).
-
-## What is tested
-
-- Unit tests: solver results against hand calculations, the demo bridge, patch validation and retry,
-  the API provider against a local fake server, the CLI fallback against a fake `claude` script, the
-  proxy over a real loopback socket, and the app's geometry and state logic.
-- One real call through the `claude` CLI fallback (2026-12-29): accepted on the first attempt,
-  safety factor 1.13 to 1.58 for 0.6% more weight.
-
-## What is untested
-
-- **Everything visual and interactive in the app**: rendering, scale and placement in the volume,
-  colours, load arrows, panels, slider, tap-to-sever and hit boxes, failed-member labels.
-- The app talking to the proxy from a device.
-- A real Anthropic API call. No API key was available, so the API path has only met a fake server.
 
 ## Licence
 
