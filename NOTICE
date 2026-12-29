@@ -1,0 +1,13 @@
+Axiom Truss
+Copyright 2026 Ramasanjaya22
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Android project scaffold under app/ and the Gradle settings were generated
+with `pico-cli project create` (@picoxr/pico-cli). The PICO Spatial SDK and
+PICO CLI are PICO's software under the PICO SDK License Terms
+(https://developer.picoxr.com/document/distribute/sdk-license-terms/) and are
+not covered by this repository's Apache-2.0 licence.
+
+Third-party libraries: EJML, kotlinx.serialization, anthropic-java (their own
+licences).
