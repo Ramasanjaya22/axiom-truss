@@ -103,3 +103,6 @@ fun reinforce(truss: Truss, loads: Loads, provider: PatchProvider, maxRetries: I
     }
     return Outcome(accepted = false, attempts = attempts)
 }
+
+/** What the app sends to the proxy. */
+@Serializable data class ReinforceRequest(val truss: Truss, val loads: Loads)
