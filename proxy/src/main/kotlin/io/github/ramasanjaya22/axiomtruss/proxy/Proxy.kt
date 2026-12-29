@@ -46,7 +46,17 @@ private fun HttpExchange.handle(provider: PatchProvider) {
 /** `POST /reinforce` on the loopback interface. The API key stays in this process. */
 fun proxyServer(provider: PatchProvider, port: Int): HttpServer =
     HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0).apply {
-        createContext("/reinforce") { exchange -> exchange.use { it.handle(provider) } }
+        createContext("/reinforce") { exchange ->
+            exchange.use {
+                try {
+                    it.handle(provider)
+                } catch (e: Exception) {
+                    System.err.println("reinforce failed: $e")
+                    // The answer may already be on its way, or the caller gone.
+                    runCatching { it.reply(500, """{"error":"internal error"}""") }
+                }
+            }
+        }
     }
 
 fun main() {

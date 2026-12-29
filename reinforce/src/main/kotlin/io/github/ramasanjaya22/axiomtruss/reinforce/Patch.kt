@@ -35,8 +35,9 @@ private fun reject(condition: Boolean, reason: () -> String) {
 }
 
 private fun squareMetres(areaCm2: Double): Double {
-    reject(!(areaCm2 > 0 && areaCm2.isFinite())) { "area must be a positive number" }
-    return areaCm2 * CM2
+    val area = areaCm2 * CM2 // a tiny enough input rounds to zero here
+    reject(!(area > 0 && area.isFinite())) { "area must be a positive number" }
+    return area
 }
 
 fun applyPatch(truss: Truss, patch: Patch): Truss {
@@ -79,11 +80,14 @@ fun evaluate(before: Truss, loads: Loads, patch: Patch): Verdict {
             return Verdict(false, e.message!!)
         }
     val added = after.mass() / before.mass() - 1
+    // Weight comes first: an overweight patch never reaches the solver, which huge areas can break.
+    if (added > MAX_ADDED_MASS_FRACTION) {
+        val percent = if (added > 10) "over 1000%" else "%.1f%%".format(Locale.ROOT, added * 100)
+        val limit = (MAX_ADDED_MASS_FRACTION * 100).toInt()
+        return Verdict(false, "adds $percent weight, limit is $limit%", addedMassFraction = added)
+    }
     val report = analyze(after, loads)
     val problems = buildList {
-        if (added > MAX_ADDED_MASS_FRACTION) {
-            add("adds %.1f%% weight, limit is %.0f%%".format(Locale.ROOT, added * 100, MAX_ADDED_MASS_FRACTION * 100))
-        }
         if (report.collapsed) add("the structure is still a mechanism")
         else if (report.safetyFactor < REQUIRED_SAFETY_FACTOR) {
             add(

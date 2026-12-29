@@ -56,6 +56,13 @@ class ProxyTest {
     }
 
     @Test
+    fun unexpectedFailureStillGetsAnAnswer() {
+        server.stop(0)
+        server = proxyServer({ error("boom") }, 0).apply { start() }
+        assertEquals(500, send(request).statusCode())
+    }
+
+    @Test
     fun listensOnLoopbackOnly() {
         assertTrue(server.address.address.isLoopbackAddress)
     }

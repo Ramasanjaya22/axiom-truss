@@ -63,6 +63,7 @@ class ReinforceTest {
         assertRejected("""{"add":[],"enlarge":[{"member":9,"areaCm2":20}]}""", "unknown member")
         assertRejected("""{"add":[],"enlarge":[{"member":30,"areaCm2":5}]}""", "larger")
         assertRejected("""{"add":[],"enlarge":[{"member":30,"areaCm2":1e999}]}""", "area")
+        assertRejected("""{"add":[{"a":0,"b":10,"areaCm2":1e-323}],"enlarge":[]}""", "area")
     }
 
     @Test
@@ -70,6 +71,13 @@ class ReinforceTest {
         val everything = damaged.members.joinToString(",") { """{"member":${it.id},"areaCm2":30}""" }
         assertRejected("""{"add":[],"enlarge":[$everything]}""", "weight")
         assertRejected(TOO_WEAK, "safety factor")
+    }
+
+    @Test
+    fun absurdAreasAreRejectedByWeightWithoutReachingTheSolver() {
+        for (area in listOf("1e12", "1e300", "1e308")) {
+            assertRejected("""{"add":[],"enlarge":[{"member":30,"areaCm2":$area}]}""", "weight")
+        }
     }
 
     @Test
