@@ -99,7 +99,7 @@ expose it to a network. Nothing here is deployed. To point the app elsewhere, bu
 - The app talking to the proxy from a device.
 - A real Anthropic API call. No API key was available, so the API path has only met a fake server.
 
-## Credits and licence
+## Licence
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The app scaffold comes from
-`pico-cli project create`. Design and plan are in [docs/superpowers](docs/superpowers).
+`pico-cli project create`.
